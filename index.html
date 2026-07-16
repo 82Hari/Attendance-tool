@@ -1,0 +1,386 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Attendance Register → PDF</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.8.2/jspdf.plugin.autotable.min.js"></script>
+<style>
+  :root{
+    --ink:#1B2A4A;
+    --paper:#F6F3EC;
+    --paper-line:#DCD5C4;
+    --red:#A3324A;
+    --green:#2F6B4F;
+    --gold:#B8862E;
+    --mono: 'Roboto Mono', 'Courier New', monospace;
+    --serif: 'Georgia', 'Times New Roman', serif;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:var(--ink);
+    font-family: var(--serif);
+    color:var(--ink);
+    min-height:100vh;
+    display:flex;
+    justify-content:center;
+    padding:24px 12px 60px;
+  }
+  .sheet{
+    width:100%;
+    max-width:640px;
+    background:var(--paper);
+    border:1px solid var(--paper-line);
+    box-shadow:0 20px 50px rgba(0,0,0,0.35);
+    border-radius:2px;
+  }
+  header{
+    padding:22px 24px 16px;
+    border-bottom:2px solid var(--ink);
+    display:flex;
+    justify-content:space-between;
+    align-items:baseline;
+  }
+  header h1{
+    font-size:1.3rem;
+    margin:0;
+    letter-spacing:0.02em;
+  }
+  header span{
+    font-family:var(--mono);
+    font-size:0.75rem;
+    color:var(--gold);
+    text-transform:uppercase;
+    letter-spacing:0.08em;
+  }
+  .body{ padding:20px 24px 28px; }
+  label{
+    display:block;
+    font-family:var(--mono);
+    font-size:0.7rem;
+    text-transform:uppercase;
+    letter-spacing:0.1em;
+    color:var(--ink);
+    opacity:0.65;
+    margin-bottom:6px;
+  }
+  textarea{
+    width:100%;
+    min-height:220px;
+    font-family:var(--mono);
+    font-size:0.85rem;
+    line-height:1.5;
+    padding:14px;
+    background:#fff;
+    border:1px solid var(--paper-line);
+    border-radius:2px;
+    resize:vertical;
+    color:var(--ink);
+  }
+  textarea:focus{ outline:2px solid var(--gold); outline-offset:1px; }
+  .actions{
+    display:flex;
+    gap:10px;
+    margin-top:14px;
+    flex-wrap:wrap;
+  }
+  button{
+    font-family:var(--mono);
+    font-size:0.78rem;
+    text-transform:uppercase;
+    letter-spacing:0.06em;
+    padding:11px 18px;
+    border-radius:2px;
+    border:1px solid var(--ink);
+    background:var(--ink);
+    color:var(--paper);
+    cursor:pointer;
+    transition:transform .12s ease;
+  }
+  button:active{ transform:scale(0.97); }
+  button.secondary{
+    background:transparent;
+    color:var(--ink);
+  }
+  #status{
+    font-family:var(--mono);
+    font-size:0.75rem;
+    margin-top:10px;
+    min-height:16px;
+    color:var(--red);
+  }
+  #status.ok{ color:var(--green); }
+  .preview{
+    margin-top:22px;
+    border-top:1px dashed var(--paper-line);
+    padding-top:18px;
+    display:none;
+  }
+  .preview.show{ display:block; }
+  .preview h2{
+    font-size:0.95rem;
+    margin:0 0 10px;
+    display:flex;
+    align-items:center;
+    gap:8px;
+  }
+  .dot{ width:8px; height:8px; border-radius:50%; display:inline-block; }
+  .grid{
+    display:grid;
+    grid-template-columns:1fr 1fr;
+    gap:16px;
+  }
+  .stat{
+    font-family:var(--mono);
+    background:#fff;
+    border:1px solid var(--paper-line);
+    padding:10px 12px;
+    border-radius:2px;
+    font-size:0.8rem;
+  }
+  .stat b{ display:block; font-size:1.4rem; font-family:var(--serif); }
+  ul.namelist{
+    margin:6px 0 16px;
+    padding-left:20px;
+    font-size:0.85rem;
+    columns:2;
+    column-gap:20px;
+  }
+  ul.namelist li{ margin-bottom:3px; break-inside:avoid; }
+  .section-title{
+    font-family:var(--mono);
+    font-size:0.72rem;
+    text-transform:uppercase;
+    letter-spacing:0.08em;
+    margin:14px 0 2px;
+    color:var(--ink);
+    opacity:0.7;
+  }
+  footer{
+    text-align:center;
+    padding:12px;
+    font-family:var(--mono);
+    font-size:0.68rem;
+    color:var(--paper);
+    opacity:0.5;
+  }
+</style>
+</head>
+<body>
+<div class="sheet">
+  <header>
+    <h1>Attendance Register</h1>
+    <span id="todayLabel"></span>
+  </header>
+  <div class="body">
+    <label for="msg">Paste today's WhatsApp attendance message</label>
+    <textarea id="msg" placeholder="Today absentees list:
+1. Name
+2. Name
+...
+
+OD list:
+1. Name
+...
+
+OD list : 06
+Present list:48
+Absent list:14"></textarea>
+
+    <div class="actions">
+      <button id="parseBtn">Parse message</button>
+      <button id="pdfBtn" class="secondary">Download PDF</button>
+    </div>
+    <div id="status"></div>
+
+    <div class="preview" id="preview">
+      <div class="grid" id="statGrid"></div>
+      <div class="section-title" id="absTitle"></div>
+      <ul class="namelist" id="absList"></ul>
+      <div class="section-title" id="odTitle"></div>
+      <ul class="namelist" id="odList"></ul>
+    </div>
+  </div>
+</div>
+<footer>paste → parse → PDF, everyday</footer>
+
+<script>
+const { jsPDF } = window.jspdf;
+
+document.getElementById('todayLabel').textContent = new Date().toLocaleDateString('en-GB', {
+  day:'2-digit', month:'short', year:'numeric'
+});
+
+function parseMessage(raw) {
+  const lines = raw.split('\n').map(l => l.trim());
+  const absentees = [];
+  const od = [];
+  let summary = { od: null, present: null, absent: null };
+  let section = null;
+
+  const absentHeaderRe = /^today'?s?\s*absentees?\s*list\s*:?\s*$/i;
+  const absentHeaderRe2 = /^absentees?\s*list\s*:?\s*$/i;
+  const odHeaderRe = /^od\s*list\s*:?\s*$/i;
+  const numberedRe = /^\s*\d+[\.\)]\s*(.+?)\s*$/;
+  const summaryRe = /^(od\s*list|present\s*list|absent\s*list)\s*:\s*(\d+)/i;
+
+  for (const line of lines) {
+    if (!line) continue;
+
+    const summaryMatch = line.match(summaryRe);
+    if (summaryMatch) {
+      const key = summaryMatch[1].toLowerCase().replace(/\s+/g, '');
+      const val = parseInt(summaryMatch[2], 10);
+      if (key.startsWith('od')) summary.od = val;
+      else if (key.startsWith('present')) summary.present = val;
+      else if (key.startsWith('absent')) summary.absent = val;
+      section = null;
+      continue;
+    }
+
+    if (absentHeaderRe.test(line) || absentHeaderRe2.test(line)) {
+      section = 'absent';
+      continue;
+    }
+    if (odHeaderRe.test(line)) {
+      section = 'od';
+      continue;
+    }
+
+    const numMatch = line.match(numberedRe);
+    if (numMatch && section === 'absent') {
+      absentees.push(numMatch[1]);
+      continue;
+    }
+    if (numMatch && section === 'od') {
+      od.push(numMatch[1]);
+      continue;
+    }
+  }
+
+  return { absentees, od, summary };
+}
+
+let parsedData = null;
+
+function renderPreview(data) {
+  const preview = document.getElementById('preview');
+  preview.classList.add('show');
+
+  const statGrid = document.getElementById('statGrid');
+  const total = (data.summary.present ?? 0) + (data.summary.absent ?? 0) + 0;
+  statGrid.innerHTML = `
+    <div class="stat">PRESENT<b style="color:var(--green)">${data.summary.present ?? '—'}</b></div>
+    <div class="stat">ABSENT<b style="color:var(--red)">${data.summary.absent ?? data.absentees.length}</b></div>
+    <div class="stat">ON DUTY<b style="color:var(--gold)">${data.summary.od ?? data.od.length}</b></div>
+    <div class="stat">TOTAL LISTED<b>${data.absentees.length + data.od.length}</b></div>
+  `;
+
+  document.getElementById('absTitle').textContent = `Absentees (${data.absentees.length})`;
+  document.getElementById('absList').innerHTML = data.absentees.map(n => `<li>${n}</li>`).join('');
+
+  document.getElementById('odTitle').textContent = `On Duty (${data.od.length})`;
+  document.getElementById('odList').innerHTML = data.od.map(n => `<li>${n}</li>`).join('');
+}
+
+function setStatus(msg, ok) {
+  const el = document.getElementById('status');
+  el.textContent = msg;
+  el.className = ok ? 'ok' : '';
+}
+
+document.getElementById('parseBtn').addEventListener('click', () => {
+  const raw = document.getElementById('msg').value;
+  if (!raw.trim()) {
+    setStatus('Paste the WhatsApp message first.', false);
+    return;
+  }
+  const data = parseMessage(raw);
+  if (data.absentees.length === 0 && data.od.length === 0) {
+    setStatus('Could not find any absentee/OD lines. Check the message format.', false);
+    return;
+  }
+  parsedData = data;
+  renderPreview(data);
+  setStatus(`Parsed: ${data.absentees.length} absent, ${data.od.length} OD.`, true);
+});
+
+document.getElementById('pdfBtn').addEventListener('click', () => {
+  const raw = document.getElementById('msg').value;
+  if (!raw.trim()) {
+    setStatus('Paste the WhatsApp message first.', false);
+    return;
+  }
+  const data = parsedData || parseMessage(raw);
+  if (data.absentees.length === 0 && data.od.length === 0) {
+    setStatus('Could not find any absentee/OD lines. Check the message format.', false);
+    return;
+  }
+  parsedData = data;
+  renderPreview(data);
+
+  const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+  const dateStr = new Date().toLocaleDateString('en-GB', { day:'2-digit', month:'long', year:'numeric' });
+
+  doc.setFont('times', 'bold');
+  doc.setFontSize(16);
+  doc.text('Daily Attendance Report', 40, 50);
+  doc.setFont('times', 'normal');
+  doc.setFontSize(10);
+  doc.text(`Date: ${dateStr}`, 40, 68);
+
+  const present = data.summary.present ?? '—';
+  const absent = data.summary.absent ?? data.absentees.length;
+  const od = data.summary.od ?? data.od.length;
+
+  doc.autoTable({
+    startY: 82,
+    head: [['Present', 'Absent', 'On Duty']],
+    body: [[present, absent, od]],
+    theme: 'grid',
+    styles: { halign: 'center', fontSize: 10 },
+    headStyles: { fillColor: [27, 42, 74] }
+  });
+
+  let nextY = doc.lastAutoTable.finalY + 20;
+
+  if (data.absentees.length) {
+    doc.setFont('times', 'bold');
+    doc.setFontSize(12);
+    doc.text(`Absentees (${data.absentees.length})`, 40, nextY);
+    doc.autoTable({
+      startY: nextY + 8,
+      head: [['#', 'Name']],
+      body: data.absentees.map((n, i) => [i + 1, n]),
+      theme: 'striped',
+      styles: { fontSize: 10 },
+      headStyles: { fillColor: [163, 50, 74] },
+      columnStyles: { 0: { cellWidth: 30 } }
+    });
+    nextY = doc.lastAutoTable.finalY + 20;
+  }
+
+  if (data.od.length) {
+    if (nextY > 700) { doc.addPage(); nextY = 50; }
+    doc.setFont('times', 'bold');
+    doc.setFontSize(12);
+    doc.text(`On Duty (${data.od.length})`, 40, nextY);
+    doc.autoTable({
+      startY: nextY + 8,
+      head: [['#', 'Name']],
+      body: data.od.map((n, i) => [i + 1, n]),
+      theme: 'striped',
+      styles: { fontSize: 10 },
+      headStyles: { fillColor: [47, 107, 79] },
+      columnStyles: { 0: { cellWidth: 30 } }
+    });
+  }
+
+  const fileDate = new Date().toISOString().slice(0,10);
+  doc.save(`attendance-${fileDate}.pdf`);
+  setStatus('PDF downloaded.', true);
+});
+</script>
+</body>
+</html>
