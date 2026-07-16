@@ -167,6 +167,16 @@
   }
 </style>
 </head>
+<script>
+window.addEventListener('DOMContentLoaded', function() {
+  const params = new URLSearchParams(window.location.search);
+  const sharedText = params.get('text');
+  if (sharedText) {
+    document.getElementById('msg').value = sharedText;
+  }
+});
+</script>
+  
 <body>
 <div class="sheet">
   <header>
