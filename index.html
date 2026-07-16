@@ -173,9 +173,14 @@ window.addEventListener('DOMContentLoaded', function() {
   const sharedText = params.get('text');
   if (sharedText) {
     document.getElementById('msg').value = sharedText;
+    document.getElementById('parseBtn').click();
+    setTimeout(function() {
+      document.getElementById('pdfBtn').click();
+    }, 500);
   }
 });
 </script>
+
   
 <body>
 <div class="sheet">
